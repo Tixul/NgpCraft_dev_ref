@@ -166,6 +166,24 @@ Three method rules, each paid for on this effect:
    because the range the probe could reach did not contain the case. A flat bench result
    does not mean the fix is wrong; check what the bench actually covers.
 
+### 1.5 Micro-DMA, DI and HALT — measured on a console
+
+A micro-DMA channel triggered by Timer 0 (one request per HBlank line), observed line by line:
+
+- **Under `DI` no transfer happens.** The Toshiba datasheet serves micro-DMA as a level-6
+  request, so `IFF = 7` blocks it. The request is **kept, not lost**: right after `EI` the
+  channel performs one transfer for the pending request, then resumes one per line. A long
+  `DI` section therefore **delays** a raster table by its length — the lines it covers get no
+  update.
+- **A micro-DMA request wakes the CPU from `HALT`.** A `halt` executed at line 2 returned at
+  line 3, not at VBlank. So with a raster DMA running, `halt` is not a frame wait: loop on a
+  VBlank counter instead (Game Loop §1). (The datasheet says only INT0 can do this; the
+  console disagrees.)
+- **The VBlank interrupt follows the window.** With `WIN_Y = 0`, `WIN_H = 80` the VBlank
+  interrupt arrived 71 lines earlier than with the full 152-line window: it fires after line
+  `WIN_Y + WIN_H`, capped at 152. A game that shrinks the window gets an earlier VBlank —
+  and a longer one.
+
 ## 2. Palette Effects — ngpc_palfx
 
 ### 2.1 API
