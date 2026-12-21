@@ -104,3 +104,13 @@ nav:
       - Asset Pipeline: 06_Pipeline-and-Patterns/Asset-Pipeline.md
       - Gameplay Patterns: 06_Pipeline-and-Patterns/Gameplay-Patterns.md
       - Translating Commercial ROMs: 06_Pipeline-and-Patterns/Translating-Commercial-ROMs.md
+  - Advanced Techniques:
+      - Overview: 07_Advanced-Techniques/Overview.md
+      - Per-Line DMA: 07_Advanced-Techniques/Per-Line-DMA.md
+      - More Colours: 07_Advanced-Techniques/More-Colours.md
+      - Real-Time Rendering: 07_Advanced-Techniques/Realtime-Rendering.md
+      - Voxel Terrain: 07_Advanced-Techniques/Voxel-Terrain.md
+      - Z80 Coprocessor: 07_Advanced-Techniques/Z80-Coprocessor.md
+      - Sampled Audio Mixer: 07_Advanced-Techniques/Sampled-Audio-Mixer.md
+      - Sprites Beyond 64: 07_Advanced-Techniques/Sprites-Beyond-64.md
+      - CPU and Memory Techniques: 07_Advanced-Techniques/CPU-and-Memory-Techniques.md

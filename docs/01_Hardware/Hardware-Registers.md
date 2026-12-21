@@ -129,16 +129,21 @@ HW_TRUN   |= 0x01;        /* start timer 0 */
 - `NEVER stop the prescaler` — corrupts serial communication
 - `Timer 3` = reserved for Z80 audio clock when the SNK audio driver is active
 
-**Timer 3 setup for Z80 IM1 (~7800 Hz, validated homebrew pattern):**
+**Timer 3 setup for the Z80 interrupt (validated homebrew pattern):**
 ```c
 /* Using direct register writes */
 HW_T23MOD &= 0x33;        /* T2/T3 = 8-bit interval */
 HW_T23MOD |= 0x04;        /* clock = T1 (20.83 us) */
 HW_TFFCR  &= 0x0F;        /* clear T3 flip-flop settings */
 HW_TFFCR  |= 0xB0;        /* flip-flop enable + clear */
-HW_TREG3   = 0x62;        /* comparator -> ~7800 IRQ/s */
+HW_TREG3   = 0x62;        /* 98 x 20.83 us = 2.04 ms between matches (~490/s) */
 HW_TRUN   |= 0x88;        /* start timer 3 + prescaler */
 ```
+
+> **The prescaler tick T1 is 20.83 µs (128 CPU cycles, 48 kHz) -- hardware-confirmed.** A
+> micro-DMA sample player clocked by Timer2 at `TREG2 = 6` plays at 8 kHz, at the right pitch,
+> on a real console (Audio, DAC by micro-DMA). Several homebrew notes give "1.302 µs per tick"
+> and "~7 800 interrupts per second" for `TREG3 = 0x62`: that is 16 times too fast.
 
 ---
 
@@ -237,14 +242,14 @@ Enable interrupts: `__asm("ei");`
 
 | Register | Address | Size | Description |
 |----------|---------|------|-------------|
-| `HW_DISP_CTL` | `0x8000` | u8 | Display enable |
+| `HW_DISP_CTL` | `0x8000` | u8 | Interrupt enables: bit 7 VI.E (VBlank IRQ), bit 6 HI.E (H-blank pulses to Timer0 TI0). Write `0xC0` for any raster or per-line DMA effect -- `0x80` silently kills them on hardware (Effects and Raster, Timer0 IRQ) |
 | `HW_WIN_X` | `0x8002` | u8 | Window origin X |
 | `HW_WIN_Y` | `0x8003` | u8 | Window origin Y |
 | `HW_WIN_W` | `0x8004` | u8 | Window width (max 160) |
 | `HW_WIN_H` | `0x8005` | u8 | Window height (max 152). ⚠️ The VBlank interrupt follows the window: it fires after line `WIN_Y + WIN_H` (capped at 152), so a short window brings VBlank earlier (measured) |
 | `HW_FRAME_RATE` | `0x8006` | u8 | **DO NOT MODIFY** (0xC6 at reset) |
 | `HW_RAS_H` | `0x8008` | u8 | Horizontal raster position (read-only) |
-| `HW_RAS_V` | `0x8009` | u8 | **Current raster line** (0-151 visible, 152+ VBlank) |
+| `HW_RAS_V` | `0x8009` | u8 | **Raster line** (0-151 visible, 152-198 VBlank). ⚠️ It counts the line the K2GE is **preparing**, one ahead of the line on screen: in the HBlank interrupt that precedes line N it already reads N (measured on console, 2026-12-16) |
 | `HW_STATUS` | `0x8010` | u8 | Bit7=CharOver, Bit6=VBlank (read-only) |
 | `HW_LCD_CTL` | `0x8012` | u8 | Bit7=LCD inversion, Bit2-0=border color |
 | `HW_GE_MODE` | `0x87E2` | u8 | **DO NOT MODIFY** (0=K2GE color) |
