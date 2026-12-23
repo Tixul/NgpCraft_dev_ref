@@ -9,7 +9,7 @@ These pages are self-contained recipes: principle, register setup, costs, limits
 |---|---|
 | [Per-Line DMA](Per-Line-DMA.md) | two flows per scanline, colour gradients, window masks, latching |
 | [More Colours](More-Colours.md) | second plane as colour layer, palette bands, vertical scrolling, alternating images |
-| [Real-Time Rendering](Realtime-Rendering.md) | sprite rotation and scaling, mode 7 at 60 fps, polygons without pixels |
+| [Real-Time Rendering](Realtime-Rendering.md) | sprite rotation and scaling, mode 7 at 60 fps, polygons without pixels, inside views, 3D actors in sprites |
 | [Voxel Terrain](Voxel-Terrain.md) | flying over a relief, frame-rate control, readability, a prerendered world to live in |
 | [Z80 Coprocessor](Z80-Coprocessor.md) | masks, path finding, bullets, roads, computed by the sound CPU |
 | [Sampled Audio Mixer](Sampled-Audio-Mixer.md) | five stereo voices plus PSG music |
@@ -56,6 +56,10 @@ the code-in-RAM figures.
 | Sprite rotation and scaling | console, inside a mix | 50 % at 60 fps | [§2](Realtime-Rendering.md) |
 | Mode 7 floor | console, inside a mix | 62-75 % at 60 fps | [§4](Realtime-Rendering.md) |
 | Raster polygons | console | ~72 % at 60 fps | [§5](Realtime-Rendering.md) |
+| Inside view (corridor, canyon), middle colour per line | emulator only | 50-104 lines per 30 fps buffer | [§6](Realtime-Rendering.md) |
+| 3D actors drawn into sprites, precomputed far, real time near | emulator only | 140-150 lines per redraw | [§7](Realtime-Rendering.md) |
+| Turning model on a title screen | emulator only | one 864-word copy per frame | [§8](Realtime-Rendering.md) |
+| Z80 scroll table of a corridor | emulator only | main CPU 104 → ~50 lines | [§10](Z80-Coprocessor.md) |
 | Voxel terrain, combat engine | console, with a reservation: scenery hard to read | ~75 % at 30 fps | [§1-4](Voxel-Terrain.md) |
 | Voxel terrain: readable, textured, oblique versions | emulator only | up to 95 % | [§5-8](Voxel-Terrain.md) |
 | Precomputed diorama: pixel occlusion, seaplane, screen changes | emulator only | 30-65 % at 60 fps | [§8.1-8.3](Voxel-Terrain.md) |
@@ -93,6 +97,7 @@ T = timer, D = micro-DMA channel. Everything is shared among these.
 | Voxel terrain | T0 T1 | D0 D1 | free | 480 tiles, most of RAM |
 | Precomputed diorama | | | music | all 512 tiles, 5 KB of hot code, 2 MB ROM |
 | Raster polygons | T0 T1 | D0 D1 | | both planes, window |
+| Inside view + 3D actors | T0 T1 | D0 D1 | scroll table (optional) | both planes, 192 tiles, 3 sprite shadow tables |
 
 Timer3 usually clocks the Z80 driver; with the ultralight player it is free. Channel 3 was never needed.
 
@@ -121,6 +126,7 @@ Timer3 usually clocks the Z80 driver; with the ultralight player it is free. Cha
 | Platformer, fighting | two planes as one rich picture; bands for vertical scrolling |
 | Flight over relief | oblique precomputed view first; voxels if turning is essential |
 | Adventure in a 3/4 world | precomputed diorama: a height map for the game, the actor hidden to the pixel by the scenery |
+| 3D rail shooter | inside view (canyon) with the Z80 writing the scroll table, 3D actors in sprites, one game step per frame at 30 fps |
 
 ## 7. Ideas That Failed
 
@@ -151,6 +157,7 @@ Techniques here were written and measured independently unless noted; no third-p
 - **/Mic**, *udmadac* (2012): DAC playback by micro-DMA.
 - **SNK**, *Samurai Shodown! 2*: window size changed from a line interrupt, the hardware evidence that the window is taken per line.
 - **NovaLogic**, *Comanche* (1992): the voxel-space principle.
+- **Argonaut Software / Nintendo**, *Star Fox* (1993): the on-rails 3D shooter genre of the canyon test game (genre only, nothing else taken).
 - **Vicarious Visions**, *Tony Hawk's Pro Skater 2* (GBA, 2001): a prerendered isometric level plus a height map for the game, the model of the diorama.
 - Read for the voxel work (ideas only, no code): *Mars* (Tim Clarke, 1993) for colour by slope, Sik's voxel mech game on Mega Drive, juanmv94's GBA voxel demo, Tonc (Jasper Vijn) on GBA mode 7, Playdate landscape experiments.
 
