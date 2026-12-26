@@ -301,6 +301,15 @@ enemies let go instead of grabbing.
 disassembly of an official game; and an emulation must preserve every flag the original
 preserves, not only the one it is after.**
 
+### 3.11 A register index is SIGNED
+
+In `(xix+c)` or `(xiy+wa)` the index register is signed: with C = 200, `ld a,(xix+c)` reads at XIX - 56;
+with WA >= 0x8000 it reads 32 KB before the base. Indexes below 128 (byte) or 32768 (word) are safe.
+For a full range, zero-extend and add (`extz xwa` / `add xwa,xix` / `ld a,(xwa)`), or walk a pointer.
+Seen in a shadow routine: 1.2 million wrong cells on the bench, with assembly that looked right.
+
+Neighbouring trap: any load of `wa` or `xwa` overwrites `a`. Do not keep a counter there.
+
 ## 4. LDIRW Block Copy Pattern
 
 `LDIRW`: copies `BC` words (2 bytes each) from `XHL` to `XDE`.

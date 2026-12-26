@@ -602,6 +602,22 @@ A small pointer on the edge of the view for each enemy that is entirely outside 
   its anchor went "below zero" in unsigned maths, and the pointer pointed the wrong way.
 - A run-time flag to switch them off is useful for benches, and possibly as a menu option.
 
+### 5.11 A versus game: an AI that plays with the pad, and fair sides
+
+What a finished two-player sports game kept (measured in an emulator):
+
+- **The AI fills the same input frame as a human** (direction, A, B) and has no branch inside the rules.
+  Difficulty is reaction time, placement error, and how often it misreads: never a rule of its own.
+- **One flight function** for the game, the AI's prediction and the evaluation of possible shots. A copy
+  of the physics drifts from the game at the first tuning change.
+- **Let the AI think in the time that is left.** Prediction runs after rendering, until a fixed scanline,
+  and resumes on the next frame. It cannot cost a frame, whatever the difficulty.
+- **Measure balance over hundreds of matches.** 10 matches per case said 29 wins out of 40 for one side;
+  240 matches said 127. Test mirror matches with each side serving, to separate the advantage of serving
+  from a side bias (see "Rounding and symmetry" in [Fixed-Point Math](../05_Systems/Fixed-Point-Math.md)).
+- **Weaken a boss through its settings** (reaction, error), one row per difficulty, and give it no
+  special rule: it stays readable for the player and testable by the same bench.
+
 ## 6. Entity Management Patterns
 
 Cross-genre techniques for managing pools of game objects (enemies, bullets,

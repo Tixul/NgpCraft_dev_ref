@@ -233,6 +233,11 @@ Rules, each one a lesson:
 * **Load** = scan both blocks, keep the most recent record whose CRC, complement and end
   marker are valid. A write interrupted by a power cut, a corrupted slot, a partially erased
   block are all simply skipped — the previous record is still there.
+* **Mind the cost of the scan at boot.** Checking the CRC of every record, bit by bit, with both blocks
+  full, added up to **144 black frames** (2.4 s) before the first screen; 2 frames after the fix
+  (emulator). Use a 256-entry CRC table, and work in two passes: read the sequence numbers of the records
+  that look valid, then check CRCs from the newest to the oldest and stop at the first good one. An almost
+  empty cartridge hides the problem: test with full blocks.
 * **Never erase the block that holds the last valid record.** When the active block is full,
   erase the OTHER one, then **read back all 8 192 bytes as `0xFF`** before writing into it.
 * **A slot is empty only if its 512 bytes are all `0xFF`** — not its first byte. A write that

@@ -468,6 +468,11 @@ half closed and its bottom half open.
 ⚠️ Change palettes **after** closing the window — loading inks before the close flashes the
 old screen in the new colours.
 
+**Prepare the next scene while the current one is idle.** Redrawing two planes during the display took
+about 200 lines (760 map cells written to throttled video RAM). Building the maps in a RAM buffer, one
+plane per frame while the title waits for a button, leaves 38 `ldirw` row copies to do in VBlank on the
+button press: no lost frame.
+
 ### 5.5 Keep the music alive during loads
 
 A load that blocks the loop also blocks whatever advances the music: the chip holds its last
@@ -480,6 +485,10 @@ a menu chain: the music clock stalled up to 19 frames per transition.
 * **Same song on the next screen → do not restart it.** A new song → start it at the END of
   the entry function, after drawing, not immediately after `stop` (which left 10–13 frames of
   silence proportional to the load).
+* **Starting a song is a long operation** (~62 lines in one player: 42 of them searching a pointer table).
+  Index the streams directly, spread the start over two frames, and start it under a black screen or a few
+  frames after the event. If the sound CPU has a mailbox, start the song only when it is free, and otherwise
+  on the next frame: waiting for it in the middle of the frame cost up to 100 lines.
 * Do not call the driver from the ISR without an audit; do not serve sound in the middle of a
   flash program (the stub runs with interrupts masked for a reason).
 

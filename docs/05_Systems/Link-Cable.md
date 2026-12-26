@@ -424,6 +424,18 @@ Determinism is a property of the game, not of the link: check that no random num
 drawn on a path both consoles run. In the reference game every `QRandom()` sits in an
 AI-only branch, which is exactly why lockstep on inputs is enough.
 
+**Make one lost packet harmless.** A long load without link service (about 12 frames) overflows the
+receive queue, and the very first input packet, sent once, is gone: immediate desync. What fixed it in a
+finished game (emulator, 843 steps without divergence):
+
+- each packet carries the inputs of step N **and** N-1, and is sent again on every frame; the receiver
+  keeps what it lacks, in order, and drops duplicates. Two steps lost in a row are declared a desync;
+- the guest acknowledges the settings in the same frame it receives them, so that both consoles change
+  screen together: the slower one is the one that loses packets;
+- the number of bytes drained per frame is capped (16 instead of 64): two packets emptied in the same
+  frame made the longest frame of the match;
+- on menu screens, a frame does either a redraw step or the link, not both.
+
 ### 8.4 Settings must cross the wire too
 
 Anything that changes the simulation has to be identical on both sides. In the reference

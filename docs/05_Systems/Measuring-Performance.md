@@ -314,6 +314,16 @@ comparator N really fire on, with your VBlank handler in front of it?
   that precedes them in the file; a runtime bucket (`C9H_*`) can hold other code. Read the map and the
   `cc900 -S` output before concluding.
 
+- **Compare snapshots, not live variables.** Read at a fixed moment, two linked consoles can be in the middle
+  of an update: false divergences. Have each finished step write a small snapshot (step number and state), and
+  compare those.
+- **Count a loop turn with one increment, at its start.** A counter raised at the start and a flag cleared at
+  the end leave two instructions where the turn counts twice: two lost frames reported that never happened.
+- **Compare sound in cycles, not per frame.** Two writes 0.94 frame apart land in the same frame. Compare the
+  sequence of chip writes, then the drift of their timestamps.
+- **Judge what is seen on the rendered picture.** Video RAM read at the end of a frame is one frame ahead of
+  the screen.
+
 ## 4. Techniques with measured outcomes
 
 Sizes are project-specific; the *sign* and the reasoning generalize.

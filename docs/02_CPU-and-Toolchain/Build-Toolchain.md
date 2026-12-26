@@ -294,19 +294,31 @@ cc900 uses `lda XSP, XSP-N` for stack frame allocation (NOT LINK/UNLK).
 
 ### 7.4 MUL/DIV — Hardware vs Library
 
-| Operation | Codegen |
+Read in the output of `cc900 -S -O3 -Nb2` (2026-12-26). What decides is the type of the operands
+**before** the cast to 32 bits, and the type of the result.
+
+| Expression | Codegen |
 |-----------|---------|
-| `u16 * u16` (same width) | HW opcode `MUL` (direct, fast) |
-| `u16 * u8` (mixed width) | Software call `C9H_mullu` (shift-and-add) |
-| `s16 * s16` | Software call `C9H_mulls` (via `C9H_mullu`) |
-| `u16 / u16` | Software call `C9H_divlu` |
+| `u8 * u8`, `s8 * s8`, 16-bit result | `mul` / `muls` 8x8 -> 16 |
+| `u16 * u16`, `(u32)u16 * u16` | `mul` 16x16 -> 32 |
+| `s16 * s16`, `(s32)s16 * s16` | `muls` 16x16 -> 32 |
+| `u16 * u8`, `s16 * s8`, `s16 * u8`, no 32-bit cast | byte extended, then `mul` / `muls` |
+| `(u32)u16 * u8`, `(u32)u8 * u8`, `(s32)s16 * s8`, `(s32)s16 * u8` | **library call** `C9H_mullu` / `C9H_mulls` |
+| `(s32)s16 * 100`, `(u32)u16 * 100`, even with the constant cast to 16 bits | **library call** |
+| `(u32)u16 * (u16)u8`, `(s32)s16 * (s16)u8` | `mul` / `muls` 16x16 -> 32 |
+| `(s32)s16 * k`, with `static const s16 k = 100;` | `muls` 16x16 -> 32 |
+| `(u32)u16 * 8` (power of two) | shift |
+| `(s32)s16 * u16`, `(s32)s16 * (s32)u16` | **`mul`, unsigned**: wrong when the `s16` is negative (§8.1i) |
+| `u8 / u8`, `u8 % u8`, `s8 / s8` | `div` / `divs` 16/8 |
+| `u16 / u16`, `u16 / u8`, `s16 / s16`, `s16 / 8` | extended, then `div` / `divs` 32/16 |
+| `(u8)(u16 / u8)`, `(u8)(u16 % u8)` | **narrow `div` 16/8**: indeterminate on overflow (§8.1f) |
+| `(u16)(u32 / u16)`, `(s16)(s32 / s16)` | **narrow `div` / `divs` 32/16**: fast, indeterminate if the quotient exceeds 16 bits |
+| `u32 / u16`, `u32 / u8`, `s32 / s16`, 32-bit result | library call `C9H_divlu` / `C9H_divls` |
+| `u32 * u32`, `u32 / u32`, `u32 % u32` and signed | library call |
 
-`C9H_*` routines are provided by `ngpc_runtime.c` — no `c900ml.lib` needed.
-
-**To force HW MUL:** cast both operands to the same width before multiplying:
-```c
-u16 result = (u16)a * (u16)b;   /* same type = hardware MUL opcode */
-```
+**Rule:** before a 32-bit product, bring both operands to 16 bits: `(s32)a * (s16)b`. In a hot loop, read a
+constant factor from a `static const` 16-bit variable.
+The `C9H_*` routines come from the runtime library or from `ngpc_runtime.c`.
 
 ### 7.5 Array Stride Codegen
 
@@ -453,6 +465,10 @@ on the unsigned magnitude and re-sign. An expression mixing shifts and signs pro
 non-monotonic output (30, 33, 32) for a steadily decreasing input; replacing `>>` by
 divisions did not fix it. Do not trust such an expression — measure it.
 
+A shift alone, by a constant (`h = x >> 3;` with `s16`), does compile to an arithmetic `sra`
+(checked 2026-12-26). It rounds toward minus infinity, unlike `/ 8`, which rounds toward zero:
+see "Rounding and symmetry" in [Fixed-Point Math](../05_Systems/Fixed-Point-Math.md).
+
 ### 8.1f `%` and `/` compile to a NARROW hardware divide — indeterminate on overflow
 
 Without the `-A` (ANSI) option, cc900 does not widen the operands of a multiply or a divide:
@@ -474,6 +490,9 @@ bits**. `38457 % 71` has a quotient of 541: the CPU sets V and the destination i
 writes outside the array. `u32 % u16` is the same trap at the next size (it is the manual's own
 example).
 
+* **The destination decides.** `u16 r = state % i;` zero-extends both sides and divides 32/16: right.
+  `(u8)(state % i)`, or a `u8` destination, gives the narrow 16/8 divide (checked 2026-12-26). So the
+  simplest fix is to put the remainder in a `u16` variable first.
 * **Casting the divisor to `u16` is NOT enough** — cc900 still emits `div BC,H`.
 * **Emulators usually hide it**: they compute the remainder with the host's `%` and only raise
   V, so the game works on the emulator and misbehaves on the console from the same seed.
@@ -550,6 +569,27 @@ This is the reverse case of "A folded constant above 255 is truncated when it me
 constant is too big, here it is small enough to be treated as a byte. **Rule:** never left-shift a
 parenthesised constant sub-expression; write `(u16)(a + b) << n`, a multiplication, or the computed
 literal. Macros hide it (`(BASE + 1) << 5`): cast them too, and read the emitted constant in `cc900 -S`.
+
+### 8.1i Mixing a signed and an unsigned 16-bit value: the multiply AND the divide become unsigned
+
+```c
+s16 dx, h;  u16 v, d;
+h = (s16)((s32)dx * v / d);                  /* WRONG if dx < 0: mul, then div */
+h = (s16)((s32)dx * (s32)v / (s32)d);        /* WRONG too: same code */
+h = (s16)((s32)dx * (s16)v / (s16)d);        /* right: muls, divs (v and d below 32768) */
+```
+
+Checked with `cc900 -S -O3 -Nb2` (2026-12-26). The compiler looks through the cast and sees that the value
+comes from an unsigned 16-bit variable, so it picks `mul` and `div`. With `dx` negative the result is wrong,
+or the quotient overflows and is indeterminate. Typical symptom: enemies that can only move right and down.
+
+- `(s32)dx * v` alone is already an unsigned multiply; `s32_value / u16_value` is an unsigned divide.
+- **Fix, fast:** cast the unsigned operands to `(s16)` when they fit in 15 bits.
+- **Fix, general:** compute on the absolute value and put the sign back.
+- Copying `v` and `d` into `s32` **variables** first is right as well, but calls the 32-bit library twice.
+
+A related trap: `h = cond ? byte_table[i] : -1;` gives **255**, not -1. The expression takes the type of the
+unsigned byte. Write an `if` / `else`.
 
 ### 8.2 Linker Order: Sprites After Maps -> Wrong Bank
 
@@ -829,6 +869,8 @@ that work into a separate function called only where it is needed, then re-measu
 | Struct field one byte off | Array size rounded up to even | Diff RAM to locate fields; compile-time size assert (§8.1d) |
 | A header change has no effect | Makefile does not track headers | Delete objects; prove freshness by ROM bytes (§8.5b) |
 | Hand-written `.asm` corrupts a neighbour variable | `ld a,(...)` while XWA held a pointer (A = low byte of XWA) | Only compiler-emitted forms; register map per routine (§8.5c) |
+| Movement right in two directions and wrong in the two others | `s16 * u16 / u16` compiled to `mul` / `div`, unsigned, even with `(s32)` casts | `(s16)` operands, or absolute value and sign (§8.1i) |
+| -1 comes out as 255 | `cond ? u8_value : -1` takes the type of the byte | `if` / `else` (§8.1i) |
 | Shuffle/index wrong on console only | `u16 % u8` (or `u32 % u16`) compiled to a narrow `div` without `-A`; quotient overflow → indeterminate remainder | `-A`, two narrow divides, or shift/subtract (§8.1f) |
 
 ---
@@ -852,8 +894,8 @@ that work into a separate function called only where it is needed, then re-measu
 | arg0 far call | `(XSP+4)` |
 | arg1 far call | `(XSP+6)` |
 | Same-width MUL | `(u16)a * (u16)b` -> HW opcode (fast) |
-| Mixed-width MUL | `u16 * u8` -> software `C9H_mullu` |
-| DIV | Always software `C9H_divlu` |
+| Mixed-width MUL | `(u32)u16 * u8` -> software `C9H_mullu`; `(u32)u16 * (u16)u8` -> HW `mul` (§7.4) |
+| DIV | HW `div` / `divs` up to 32/16; library when the result is 32-bit (§7.4) |
 | `u8 * const` bug | Silent 8-bit overflow — cast to `s16` first |
 | Link order | `*_mspr.rel` before `*_map.rel` — sprites in bank 0x20 |
 | Main RAM | 8 KB — 4 KB consumed by SCR1+SCR2 stream buffers |
@@ -869,25 +911,25 @@ proprietary tools (`cc900`, `asm900`, `tulink`, `tuconv`, `s242ngp`). Its compon
 `t900cc` (C compiler), `t900as` (assembler), `t900ld` (linker), and `ngpc_romtool` (ROM
 packager). It can compile a full non-trivial game.
 
-> **Two lines, and where they stand (certified 2026-09-09).** The hardware-validated **v1**
-> described in this section (`tools/t900cc.py`) is a **frozen baseline**. Active development
-> is a clean-room **v2** that rewrites the code generator to emit asm **byte-identical** to
-> the proprietary compiler, building on the decoded pipeline and TAC IR documented in §10.
+> **State on 2026-12-26: alpha.** The published toolchain (`ngpcraft new`, `ngpcraft build`) is the second
+> generation, **v2**. The first one (`tools/t900cc.py`) is a frozen baseline; §9.1 to §9.6 describe it.
 >
-> | stage | state |
+> | Part | State |
 > |---|---|
-> | frontend | **73/73** byte-exact against the official one |
-> | backend | 170/420 byte-exact — ⚠️ **no longer tracked as progress**, see below |
-> | assembler | ISA **780/780** encodings |
-> | object reader | Toshiba `.rel` / `.lib` (IEEE-695) — **107/107** |
-> | linker | reproduces a released homebrew's official ROM **byte for byte** |
-> | porting | **132/132 files, 7 projects at 100 %** |
-> | tests | **1 204** passing, 59 xfail, 0 failures |
+> | Assembler, linker | mature: about fifty commercial ROMs, disassembled and rebuilt, come out identical byte for byte |
+> | Linker input | its own objects, and the vendor's `.rel` and `.lib` files |
+> | C compiler | experimental: complete games built with it run, but it can still generate wrong code without a warning |
+> | Library | free replacement for `system.lib` and `c900ml.lib` (`--lib ngpcraft`, the default) |
+> | Existing projects | a makefile written for the vendor tools builds unchanged; `-g` writes a source-level debug file |
+> | Speed | on three games, 11 to 20 % fewer cycles per game turn than `cc900 -O3` (emulator, not timed on a console) |
 >
-> ⚠️ **Byte-exactness stopped being the metric on purpose.** Chasing it indefinitely was
-> abandoned in favour of a harder question: does the ROM *run*, judged by executing it on a
-> **second, independent emulator core**. Byte-identity remains a diagnostic — it names the
-> cause — but it is no longer what "progress" means.
+> For a ROM that must ship, build it with both compilers and compare. If a game misbehaves, build once with
+> `V2_NO_OPT_MODULE=1`, then once with `V2_NO_INTEGRATION=1`: it tells which optimisation to look at. Read the
+> CHANGELOG of the version you use, since wrong-code fixes land often. Faster code changes timing: a game that
+> seeds its random numbers from the scanline draws other numbers.
+>
+> The compiler follows the vendor's rules, 8-bit arithmetic between bytes included (§8.1b), so the pitfalls of
+> §8 apply to both.
 
 
 ### 9.0b Writing your own tools for this CPU — five things that cost us ROMs
@@ -965,7 +1007,7 @@ legal alternative encodings. Two cautions:
   became a memory access `ld hl,(0x0036)` with no error. The bank-1 register names are `xwa1`
   (long), `rwa1` (low word), `qwa1` (high word). Always re-read the bytes.
 
-### 9.1 Pipeline
+### 9.1 Pipeline (first generation)
 
 ```
 source.c

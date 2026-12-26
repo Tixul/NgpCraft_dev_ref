@@ -39,13 +39,16 @@ if (dx < HITBOX_W << 7) { /* hit */ }
 
 /* Integer multiply (constant divisor = shift) */
 s16 half  = x >> 1;   /* x / 2 */
-s16 sixth = x / 6;    /* division — cc900 calls C9H_divlu (software) */
+s16 sixth = x / 6;    /* division: hardware divs (32/16) */
 ```
 
 ### 1.3 Overflow and Promotion
 
 - `u16 * u16` with the same type → hardware MUL (fast).
-- `u16 * u8` mixed → software `C9H_mullu` (slow-ish).
+- `(u32)u16 * u8` and `(s32)s16 * 100` → software `C9H_mullu` / `C9H_mulls`. Cast the byte to 16 bits
+  (`(u16)b`), or put the constant in a `static const s16`, and they become a hardware MUL.
+- `s16` mixed with `u16` → **unsigned** multiply and divide, even with `(s32)` casts: cast the
+  unsigned operand to `(s16)` ([Build Toolchain](../02_CPU-and-Toolchain/Build-Toolchain.md) §8.1i).
 - If the result can exceed `u16`, cast to `u32` **before** multiplying:
 
 ```c
@@ -61,6 +64,20 @@ s16 px = (s16)((a * b) >> 7);
 > software emulation library that does not exist on NGPC.
 
 ---
+
+### 1.4 Rounding and symmetry
+
+`v >> 3` rounds toward minus infinity: `-1 >> 3` is -1 while `1 >> 3` is 0. Dropping the fraction of a
+position (`x >> 8`) also always moves it the same way. In a game with two mirrored sides, each such
+rounding favours one of them. In a finished versus game, four roundings (braking, catch distance, line
+crossing, collision with an obstacle) made one side win 55.6 % of 478 mirror matches; with them fixed it was 48.2 %
+of 479.
+
+- Compare in fixed-point units, not in truncated pixels.
+- Shift the magnitude, then restore the sign: `v < 0 ? -(-v >> 3) : v >> 3`.
+- Give an AI or a renderer **rounded** positions (`(x + 128) >> 8`), not truncated ones.
+- Prove it: play a match with scripted pads, play it again with sides and pads mirrored, and compare the
+  mirrored states step by step.
 
 ## 2. Math API
 
@@ -185,7 +202,7 @@ bullet_vy = ngpc_sin(angle);
 ## 4. BCD Conversion
 
 Binary-coded decimal is the cheap way to render scores, timers, and counters as
-digits without per-frame division (which calls the slow `C9H_divlu` helper).
+digits without per-frame division (a 32-bit by 32-bit one calls the slow `C9H_divlu` helper).
 
 ### 4.1 Binary to Packed BCD (no division)
 

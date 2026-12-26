@@ -511,9 +511,9 @@ cache queries, no difference).
 
 Traps: polygons must be clockwise. The camera exactly on a portal (zero cross product) gives an empty view. cc900
 calls `C9H_mulls` / `C9H_divls`, which must be supplied (result in `XHL`), and `C9H_mullu` (from `(u32) × u16`, or
-`&array[n]` on a large struct) is absent. **cc900 compiles `(s32)dx * v / d` with `v`, `d` unsigned 16-bit as a
-signed multiply followed by an UNSIGNED division**: wrong whenever `dx < 0` (enemies could only move right and
-down); compute on the absolute value and restore the sign. `asm900` refuses `rc1`, `dw`, `dp`, `divs` as labels;
+`&array[n]` on a large struct) is absent. **cc900 compiles `(s32)dx * v / d` with `v`, `d` unsigned 16-bit as an
+unsigned multiply and an unsigned divide**, even with `(s32)` casts on `v` and `d`: wrong whenever `dx < 0`
+(enemies could only move right and down); compute on the absolute value and restore the sign. `asm900` refuses `rc1`, `dw`, `dp`, `divs` as labels;
 `ld a,(..)` after `ld wa,..` loses `w`. The end of a 4 Mbit chip is the save area: the ROM stays at 512 KB, so only
 three light levels are stored.
 
