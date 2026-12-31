@@ -1,0 +1,74 @@
+name: Release repository archive
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Serialize retries of one commit without cancelling other main updates.
+concurrency:
+  group: release-archive-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Archive the exact committed repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/release-archive"
+          mkdir -p "$output"
+          git archive --format=zip --prefix=NgpCraft_dev_ref/ \
+            --output="$output/NgpCraft_dev_ref.zip" "$GITHUB_SHA"
+          (
+            cd "$output"
+            sha256sum NgpCraft_dev_ref.zip > SHA256SUMS.txt
+          )
+          {
+            printf 'Repository snapshot from commit [%s](https://github.com/%s/commit/%s).\n\n' \
+              "${GITHUB_SHA:0:7}" "$GH_REPO" "$GITHUB_SHA"
+            printf 'Download **NgpCraft_dev_ref.zip** for all tracked repository files.\n\n'
+            printf 'Verify the download with the attached **SHA256SUMS.txt**.\n'
+          } > "$output/notes.md"
+
+      - name: Publish one release per commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="archive-$GITHUB_SHA"
+          output="$RUNNER_TEMP/release-archive"
+          # A rerun resumes an interrupted draft; published snapshots stay intact.
+          if draft=$(gh release view "$tag" --json isDraft --jq '.isDraft'); then
+            if [[ "$draft" == false ]]; then
+              echo "The archive for this commit is already published."
+              exit 0
+            fi
+          else
+            date=$(git show -s --format=%cs "$GITHUB_SHA")
+            gh release create "$tag" --draft --target "$GITHUB_SHA" \
+              --title "Archive $date (${GITHUB_SHA:0:7})" \
+              --notes-file "$output/notes.md"
+          fi
+          gh release upload "$tag" "$output/NgpCraft_dev_ref.zip" \
+            "$output/SHA256SUMS.txt" --clobber
+          # A slow older run must not replace the newest main archive as Latest.
+          head=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$head" == "$GITHUB_SHA" ]]; then
+            gh release edit "$tag" --draft=false --latest
+          else
+            gh release edit "$tag" --draft=false --latest=false
+          fi
