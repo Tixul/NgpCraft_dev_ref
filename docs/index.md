@@ -88,6 +88,10 @@ the machine and the techniques, not any single game or project.
   Translating an existing game: making room on a second chip, finding and re-inserting
   text, fonts, graphics, and proving nothing else changed.
 
+- **[Porting From Another Console](06_Pipeline-and-Patterns/Porting-From-Another-Console.md)** —
+  Bringing a game from another handheld: step rate, random draws, limits, graphics, controls,
+  and proof that it plays the same.
+
 ## Advanced Techniques
 
 Results of about fifty experiments that push the hardware, each with its proof status.

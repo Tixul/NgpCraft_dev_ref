@@ -373,6 +373,16 @@ end                    ; end of module (mandatory)
 ```
 Alignment: powers of 2, default `align=1,1`
 
+> **`align=2,2` in a code section puts holes between instructions.** The second number is not the
+> alignment of the section: asm900 pads the output of **every source line** to a multiple of it. With
+> `align=2,2`, each instruction or `db` line of odd length is followed by an empty byte. The assembler says
+> nothing, and the converter fills the hole with `0xFF`, which executes as `SWI 7`. Seen in the
+> asm900 2.2k listing (`-l`): the addresses skip one byte after each odd line.
+>
+> - Code: `align=2,1` (section starts on an even address) or no `align` at all.
+> - Byte tables written one value per line are spread out too; `db 1,2,3` on one line stays together.
+> - `align=1,1`, `align=2,1` and no `align` all give contiguous bytes.
+
 ### Inter-module symbols
 ```asm
 public sym1, sym2           ; export

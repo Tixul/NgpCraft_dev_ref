@@ -179,6 +179,38 @@ that held up over a complete port:
   bench may be the one out of step.
 - Keep the original's oddities when they influence play, mark them in the code and list them.
 
+### 6.1 What such a comparison misses
+
+- **The reference picture must come from the original machine or its emulator**, never from your own
+  renderer of the original's data: an error in your reading of the format appears on both sides and the
+  comparison says "identical".
+- **Same random seed on both sides**, and the same button list. Without that, the first difference is
+  chance, not a fault.
+- **Compare the animations, not only one frame.** A floor that no longer animates is identical to the original
+  one frame out of eight. Count how many times each tile, palette and map cell *changes* during the run,
+  and compare the counts.
+- **Compare all variables.** A variable that moves on one side only is the cheapest signal there is,
+  and it often points at the faulty module directly.
+- **A rule whose value never moves was not tested.** Bonuses, armour or hunger left at their neutral value in every run
+  compare equal whatever the code does. List the values that stay constant and write a run
+  that moves each of them.
+- **Do not leave out "cosmetic" objects** (sparks, letters of a message). If they take a slot or a random draw, they
+  change what follows.
+- **Prove the bench can fail:** run it on a build with a known fault and check that it reports it.
+- **For a save**, use values that are neither 0 nor 255. An empty record read back as zeros
+  "matches" zeros.
+
+### 6.2 Comparing two builds of one game
+
+The same method finds what a new compiler, a new optimisation or a refactoring broke: play both ROMs with the
+same random buttons, several seeds, and compare variables by symbol name, animated
+tiles, palettes, tile maps and the final picture. Two traps: the address of a variable changes between
+builds, so compare by name; and two builds that do not run at the same speed drift apart, so
+compare ranges and counts of changes rather than instants, except for a scene reached from a fixed seed.
+
+The NgpCraft MCP does both checks: `ngpc_compare_roms` (two ROMs and their map files) and
+`ngpc_save_test` (play, switch off, switch on, compare).
+
 ---
 
 ## Quick Reference

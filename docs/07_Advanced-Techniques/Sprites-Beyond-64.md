@@ -85,6 +85,36 @@ Result: 160 complete 8×8 placements (32 recycled 16×16 objects and 32 permanen
   recycle only waves with known trajectories, or check the plan each frame and drop an object when
   it does not fit.
 
+### 2.4 A large boss from few entries
+
+*Status: emulator only for the boss; the entry reuse itself is confirmed on console.*
+
+A boss drawn in a scroll plane takes that plane away from the scenery or the bullets. The boss can stay in
+sprites if each part reuses its own entries going down the screen:
+
+- **Two rows of entries per part.** A part four tiles high or more owns only two rows. While the
+  screen is drawn, the row that has just finished takes the place of the row under the one being
+  shown. A body of 64 tiles uses 16 entries.
+- **Priority between the two planes** for the whole boss: scenery behind, bullets in front, either as
+  the remaining sprites or as tiles in the front plane.
+- **Do not send** the tiles that are off screen or under the status bar.
+- **Guard:** one line after the end of the old sprite is the minimum, otherwise its last line disappears.
+
+Measured on four bosses that needed 69 to 115 sprites with their bullets:
+
+| | Boss A | Boss B | Boss C | Boss D |
+|---|---:|---:|---:|---:|
+| Entries for the boss, at most | 40 | 40 | 36 | 16 |
+| Rows moved per frame, at most | 6 | 14 | 14 | 6 |
+| Lines in advance, at least | 3 | 2 | 2 | 3 |
+
+442 frames were identical, pixel for pixel, to a software rendering of the same game state. In the complete game, with everything
+else running, the advance fell to between 0 and 5 lines: on less than 1 % of the frames of one boss a move ends on
+the very line it must be shown. Measure that margin in the final build, not in the demo.
+
+The same reuse works for bullets: an entry that has finished with a bullet at the top of the screen can show
+another one lower down.
+
 ## 3. Moving Chained Groups by Their Root
 
 *Status: console.* With `H.ch` and `V.ch` set, an entry's position is relative to the previous one.

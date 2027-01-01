@@ -104,6 +104,7 @@ nav:
       - Asset Pipeline: 06_Pipeline-and-Patterns/Asset-Pipeline.md
       - Gameplay Patterns: 06_Pipeline-and-Patterns/Gameplay-Patterns.md
       - Translating Commercial ROMs: 06_Pipeline-and-Patterns/Translating-Commercial-ROMs.md
+      - Porting From Another Console: 06_Pipeline-and-Patterns/Porting-From-Another-Console.md
   - Advanced Techniques:
       - Overview: 07_Advanced-Techniques/Overview.md
       - Per-Line DMA: 07_Advanced-Techniques/Per-Line-DMA.md

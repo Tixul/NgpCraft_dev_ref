@@ -397,6 +397,28 @@ recognised, `exists()` returns 0 at every boot (the game restarts blank while se
 save) and the block fills until an erase. Put the game's layout version in its own field,
 after the magic.
 
+### 4.6b Saving a generated world: the seed and the changes
+
+*Status: emulator only.*
+
+A game that builds its floors from random numbers does not need to save the floors. Save the **seed**
+of each floor and the **list of what the player changed**; at load time, build the floor again
+from the seed, then apply the list. One port replaced 2 020 bytes per floor in the original by at most
+276 bytes for a whole world of several floors.
+
+- **Header per floor:** exit state, number of list entries, rooms seen (bits), original objects that are gone (bits).
+- **One shared list, 16 bits per entry:** `cell * KINDS + kind`. A kind is an object, a monster left behind, or
+  "this cell was opened" (broken wall, unlocked door).
+- **The list has a fixed size, so decide what happens when it is full.** Entries that would
+  block the player if lost (an opened wall) are never dropped. An object lying on the ground may be:
+  take it from the floor that holds the most of them.
+- **The generator becomes part of the save format.** Any change in the number or the order of its random
+  draws makes old saves rebuild another floor. Bump the layout version when it changes.
+- **Cells outside the map:** if the player can leave the map (digging through the border), the "room seen"
+  bit is written beside its place and damages a neighbouring floor. Check the bounds in the function that records.
+- **Testing:** change several floors, switch off, switch on with the cartridge that was
+  written, then compare every cell and every object. Test the full list and the first save after it too.
+
 ## 5. Flash Hardware Details
 
 ### 5.0 Save geometry is per-cartridge-size — get it wrong and you erase your own ROM

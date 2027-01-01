@@ -591,6 +591,39 @@ or the quotient overflows and is indeterminate. Typical symptom: enemies that ca
 A related trap: `h = cond ? byte_table[i] : -1;` gives **255**, not -1. The expression takes the type of the
 unsigned byte. Write an `if` / `else`.
 
+### 8.1j `cond ? 40 * 8 : 144 * 8` is a byte
+
+```c
+u16 y;
+draw(b ? 40 * 8 : 144 * 8);             /* WRONG: 64 or 128 */
+y = 0xA000 + (b ? 40 * 8 : 144 * 8);    /* WRONG, same reason */
+draw((u16)(b ? 40 * 8 : 144 * 8));      /* WRONG: the cast comes too late */
+
+draw(b ? 320 : 1152);                   /* right: plain literals */
+draw(b ? (u16)40 * 8 : (u16)144 * 8);   /* right: cast INSIDE each branch */
+if (b) y = 40 * 8; else y = 144 * 8;    /* right */
+```
+
+A calculation between constants that each fit in a byte (`40 * 8`, `200 + 100`, `'A' * 8`,
+`40u * 8u`) is folded to its full value but **keeps the type "byte"**. When both branches of `?:`
+have that type, so does the whole expression, and it is cut to 8 bits as soon as it is an argument, part of a
+calculation, a comparison or a loop bound. A `u8` variable in the other branch gives the same result.
+
+Read in `cc900 -S`, `-O2` and `-O3`:
+
+| Form | Result |
+|---|---|
+| both branches are byte calculations | wrong |
+| `(u16)` around the whole `?:` | wrong |
+| `r = b ? 40 * 8 : 144 * 8;` (plain assignment, both overflow) | first branch wrong (64), second right |
+| `r = b ? 40 * 8 : 10;` (plain assignment, one overflows) | right |
+| one branch is a literal above 255, or a 16-bit variable | right |
+| `32 << 4` in a branch | right |
+
+**Rule:** cast inside the branches, write the computed literal, or use `if` / `else`. Macros hide the
+calculation (`ROW(40)`): cast in the macro. Found in a port where only one of two screen positions was
+wrong, and only on one path. The `ngpc_lint` tool of the NgpCraft MCP reports this form.
+
 ### 8.2 Linker Order: Sprites After Maps -> Wrong Bank
 
 **Symptom:** sprites are invisible (only 1 visible out of N), corrupted display for
